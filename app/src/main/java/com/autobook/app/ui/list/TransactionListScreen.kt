@@ -180,6 +180,16 @@ fun TransactionListScreen(modifier: Modifier = Modifier, scrollTopTick: Int = 0)
     val expense = remember(monthTxs) { monthTxs.expenseSum() }
     val income = remember(monthTxs) { monthTxs.incomeSum() }
     val balance = income - expense
+    // 本月预算（与统计页同一存储键），用于顶部"预算结余"显示；点预算结余可快捷设置
+    var monthBudget by remember(currentMonth) {
+        mutableStateOf(
+            com.autobook.app.util.AppSettings.getBudget(
+                listContext, "%d-%02d".format(currentMonth.year, currentMonth.monthValue)
+            )
+        )
+    }
+    var showBudgetSet by remember { mutableStateOf(false) }
+    var budgetInput by remember { mutableStateOf("") }
 
     val hasFilter = filterCategory != null ||
         filterMin.toDoubleOrNull() != null ||
@@ -400,12 +410,20 @@ fun TransactionListScreen(modifier: Modifier = Modifier, scrollTopTick: Int = 0)
                         yearMonth = currentMonth,
                         balance = balance,
                         expense = expense,
-                        income = income,
+                        budget = monthBudget,
                         onSelectMonth = { ym ->
                             switchToBottom = false
                             viewModel.setMonth(ym)
                         },
-                        hideAmount = hideAmount
+                        hideAmount = hideAmount,
+                        onBudgetClick = {
+                            budgetInput = if (monthBudget > 0) {
+                                com.autobook.app.util.formatAmount(monthBudget)
+                            } else {
+                                ""
+                            }
+                            showBudgetSet = true
+                        }
                     )
                 }
 
@@ -1317,6 +1335,51 @@ fun TransactionListScreen(modifier: Modifier = Modifier, scrollTopTick: Int = 0)
             },
             dismissButton = {
                 TextButton(onClick = { showSaveFilter = false }) { Text("取消") }
+            }
+        )
+    }
+
+    if (showBudgetSet) {
+        androidx.compose.material3.AlertDialog(
+            shape = RoundedCornerShape(24.dp),
+            onDismissRequest = { showBudgetSet = false },
+            title = { Text("${currentMonth.year}年${currentMonth.monthValue}月预算") },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = budgetInput,
+                        onValueChange = { budgetInput = com.autobook.app.util.filterAmountInput(it) },
+                        label = { Text("本月预算金额（留空=不设预算）") },
+                        singleLine = true,
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                            keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Text(
+                        text = "点顶部「预算结余」可随时修改；与统计页的预算共用",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val key = "%d-%02d".format(currentMonth.year, currentMonth.monthValue)
+                        val v = budgetInput.toDoubleOrNull() ?: 0.0
+                        if (v > 0) {
+                            com.autobook.app.util.AppSettings.setBudget(listContext, key, v)
+                        } else {
+                            com.autobook.app.util.AppSettings.clearBudget(listContext, key)
+                        }
+                        monthBudget = v
+                        showBudgetSet = false
+                    }
+                ) { Text("保存") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showBudgetSet = false }) { Text("取消") }
             }
         )
     }

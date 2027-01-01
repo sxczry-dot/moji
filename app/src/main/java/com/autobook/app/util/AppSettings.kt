@@ -127,8 +127,27 @@ object AppSettings {
     }
 
     fun getBudget(context: Context, yearMonth: String): Double {
-        val v = prefs(context).getFloat(KEY_BUDGET_PREFIX + yearMonth, -1f)
-        return if (v < 0) 0.0 else v.toDouble()
+        val p = prefs(context)
+        val key = KEY_BUDGET_PREFIX + yearMonth
+        if (p.contains(key)) {
+            val v = p.getFloat(key, -1f)
+            return if (v < 0) 0.0 else v.toDouble()
+        }
+        // 未单独设置的月份：沿用最近 12 个月内最近一次设置的预算（设一次、每月沿用）
+        val ym = try {
+            java.time.YearMonth.parse(yearMonth)
+        } catch (_: Exception) {
+            return 0.0
+        }
+        for (i in 1..12) {
+            val prev = ym.minusMonths(i.toLong())
+            val pk = KEY_BUDGET_PREFIX + "%d-%02d".format(prev.year, prev.monthValue)
+            if (p.contains(pk)) {
+                val v = p.getFloat(pk, -1f)
+                return if (v < 0) 0.0 else v.toDouble()
+            }
+        }
+        return 0.0
     }
 
     fun setBudget(context: Context, yearMonth: String, value: Double) {
@@ -136,7 +155,8 @@ object AppSettings {
     }
 
     fun clearBudget(context: Context, yearMonth: String) {
-        prefs(context).edit().remove(KEY_BUDGET_PREFIX + yearMonth).apply()
+        // 写 -1 标记"本月明确不设预算"，避免被"沿用上月"重新继承
+        prefs(context).edit().putFloat(KEY_BUDGET_PREFIX + yearMonth, -1f).apply()
     }
 
     fun getStarredIds(context: Context): Set<Long> =

@@ -1,4 +1,4 @@
-﻿package com.autobook.app.ui.list
+package com.autobook.app.ui.list
 
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -220,10 +220,12 @@ fun TopSummaryRow(
     yearMonth: java.time.YearMonth,
     balance: Double,
     expense: Double,
-    income: Double,
+    budget: Double,
     onSelectMonth: (java.time.YearMonth) -> Unit,
-    hideAmount: Boolean = false
+    hideAmount: Boolean = false,
+    onBudgetClick: (() -> Unit)? = null
 ) {
+    val budgetLeft = budget - expense
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -286,44 +288,33 @@ fun TopSummaryRow(
                 )
             }
         }
-        Column(horizontalAlignment = Alignment.End) {
-            androidx.compose.animation.AnimatedContent(
-                targetState = if (hideAmount) "支出 ****" else formatAmountGrouped(expense),
-                transitionSpec = {
-                    (slideInVertically(
-                        animationSpec = androidx.compose.animation.core.spring(
-                            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy,
-                            stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow
-                        )
-                    ) { h -> h / 2 } +
-                        fadeIn(animationSpec = androidx.compose.animation.core.tween(280))
-                        togetherWith
-                        slideOutVertically(
-                            animationSpec = androidx.compose.animation.core.tween(200)
-                        ) { h -> -h / 2 } +
-                        fadeOut(animationSpec = androidx.compose.animation.core.tween(160)))
-                },
-                label = "expense_anim"
-            ) { text ->
-                Text(
-                    text = if (hideAmount) {
-                        androidx.compose.ui.text.AnnotatedString(text)
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .then(
+                    if (onBudgetClick != null) {
+                        Modifier.clickable { onBudgetClick() }
                     } else {
-                        buildAnnotatedString {
-                            withStyle(SpanStyle(color = ExpenseRed)) { append("支出 ") }
-                            withStyle(
-                                SpanStyle(fontSize = 12.sp * 0.72f, color = ExpenseRed)
-                            ) { append("¥") }
-                            withStyle(SpanStyle(color = ExpenseRed)) { append(text) }
-                        }
-                    },
-                    fontSize = 12.sp,
-                    color = ExpenseRed
-                )
+                        Modifier
+                    }
+                ),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = "预算结余",
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            val showUnset = budget <= 0
+            val budgetText = if (showUnset) "未设置" else formatAmountGrouped(budgetLeft)
+            val budgetColor = when {
+                showUnset -> MaterialTheme.colorScheme.onSurfaceVariant
+                budgetLeft >= 0 -> MaterialTheme.colorScheme.primary
+                else -> ExpenseRed
             }
-            Spacer(Modifier.height(2.dp))
+            val budgetFontSize = if (budgetText.length > 12) 16.sp else 20.sp
             androidx.compose.animation.AnimatedContent(
-                targetState = if (hideAmount) "收入 ****" else formatAmountGrouped(income),
+                targetState = if (hideAmount) "****" else budgetText,
                 transitionSpec = {
                     (slideInVertically(
                         animationSpec = androidx.compose.animation.core.spring(
@@ -338,29 +329,22 @@ fun TopSummaryRow(
                         ) { h -> -h / 2 } +
                         fadeOut(animationSpec = androidx.compose.animation.core.tween(160)))
                 },
-                label = "income_anim"
+                label = "budget_left_anim"
             ) { text ->
                 Text(
-                    text = if (hideAmount) {
+                    text = if (hideAmount || showUnset) {
                         androidx.compose.ui.text.AnnotatedString(text)
                     } else {
-                        buildAnnotatedString {
-                            withStyle(
-                                SpanStyle(color = com.autobook.app.ui.theme.IncomeBlue)
-                            ) { append("收入 ") }
-                            withStyle(
-                                SpanStyle(
-                                    fontSize = 12.sp * 0.72f,
-                                    color = com.autobook.app.ui.theme.IncomeBlue
-                                )
-                            ) { append("¥") }
-                            withStyle(
-                                SpanStyle(color = com.autobook.app.ui.theme.IncomeBlue)
-                            ) { append(text) }
-                        }
+                        com.autobook.app.util.smallSymbolAmount(
+                            text,
+                            budgetFontSize,
+                            budgetColor
+                        )
                     },
-                    fontSize = 12.sp,
-                    color = com.autobook.app.ui.theme.IncomeBlue
+                    fontSize = if (showUnset) 14.sp else budgetFontSize,
+                    fontWeight = if (showUnset) FontWeight.Normal else FontWeight.Bold,
+                    color = budgetColor,
+                    maxLines = 1
                 )
             }
         }

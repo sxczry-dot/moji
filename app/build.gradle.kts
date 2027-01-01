@@ -22,8 +22,8 @@ android {
         applicationId = "com.autobook.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 152
-        versionName = "5.6"
+        versionCode = 153
+        versionName = "5.7"
         resConfigs("zh")
     }
 
@@ -117,4 +117,5 @@ ksp {
     // Robolectric 迁移测试经 AssetManager 读取
     arg("room.schemaLocation", "$projectDir/src/test/assets")
 }
+
 
